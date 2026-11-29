@@ -1,4 +1,5 @@
 import {
+  BULK_RESERVE_QUOTA,
   fetchPhotosByQueries,
   isUnsplashConfigured,
 } from "@/lib/unsplash";
@@ -17,7 +18,8 @@ export default async function DestinationGallery({
 
   const photos: Array<Photo | null> = isUnsplashConfigured
     ? await fetchPhotosByQueries(
-        cities.map((c) => `${c.name} ${c.country} travel`)
+        cities.map((c) => `${c.name} ${c.country} travel`),
+        { maxLive: 16, reserveQuota: BULK_RESERVE_QUOTA }
       )
     : cities.map(() => null);
 

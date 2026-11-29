@@ -4,6 +4,7 @@ import Link from "next/link";
 import WorldMapWrapper from "@/components/map/WorldMapWrapper";
 import { fetchCities } from "@/lib/firestore";
 import {
+  BULK_RESERVE_QUOTA,
   fetchPhotosByQueries,
   isUnsplashConfigured,
 } from "@/lib/unsplash";
@@ -14,7 +15,8 @@ export default async function CitiesPage() {
   const cities = await fetchCities();
   const photos = isUnsplashConfigured
     ? await fetchPhotosByQueries(
-        cities.map((c) => `${c.name} ${c.country} travel`)
+        cities.map((c) => `${c.name} ${c.country} travel`),
+        { maxLive: 24, reserveQuota: BULK_RESERVE_QUOTA }
       )
     : cities.map(() => null);
 

@@ -3,6 +3,7 @@ import { fetchCities } from "@/lib/firestore";
 import { samplePlaces } from "@/lib/sampleData";
 import type { Photo, Place } from "@/lib/types";
 import {
+  BULK_RESERVE_QUOTA,
   fetchPhotosByQueries,
   isUnsplashConfigured,
 } from "@/lib/unsplash";
@@ -13,7 +14,8 @@ export default async function ExplorePage() {
   const cities = await fetchCities();
   const photos: Array<Photo | null> = isUnsplashConfigured
     ? await fetchPhotosByQueries(
-        cities.map((c) => `${c.name} ${c.country} travel`)
+        cities.map((c) => `${c.name} ${c.country} travel`),
+        { maxLive: 24, reserveQuota: BULK_RESERVE_QUOTA }
       )
     : cities.map(() => null);
 
