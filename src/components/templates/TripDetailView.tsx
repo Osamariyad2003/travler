@@ -3,6 +3,15 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import BudgetDayPlan from "@/components/budget/BudgetDayPlan";
+import BudgetMeter from "@/components/budget/BudgetMeter";
+import BudgetSetupPanel from "@/components/budget/BudgetSetupPanel";
+import TripActions from "@/components/trips/TripActions";
+import { formatRangeFromEur } from "@/lib/currency";
+import {
+  useTripBudget,
+  type UseTripBudgetResult,
+} from "@/lib/use-trip-budget";
 import type {
   City,
   Place,
@@ -52,6 +61,7 @@ function matchPlaces(activity: string, places: Place[]): Place[] {
 
 type Tab =
   | { id: string; type: "plan"; label: string }
+  | { id: string; type: "budget"; label: string }
   | { id: string; type: "day"; label: string; dayIdx: number }
   | { id: string; type: "notes"; label: string };
 
@@ -84,10 +94,22 @@ export default function TripDetailView({
     return { dayStops, unmatchedPlaces };
   }, [template.itinerary, places]);
 
-  // Tab definitions — "To be planned" first, then each day, then "Notes".
+  // ── Budget tracker ────────────────────────────────────────────────────────
+  // Every place in the city is a candidate; the optimizer picks and orders
+  // the ones that fit the budget. Keyed by template id so settings and
+  // logged spend survive a reload.
+  const budget = useTripBudget({
+    tripKey: template.id,
+    candidates: places,
+    days: template.days,
+    preferredCurrency: city.currency,
+  });
+
+  // Tab definitions — "To be planned", "Budget", then each day, then "Notes".
   const tabs: Tab[] = useMemo(() => {
     const out: Tab[] = [
       { id: "plan", type: "plan", label: "To be planned" },
+      { id: "budget", type: "budget", label: "Budget" },
     ];
     template.itinerary.forEach((d, idx) => {
       out.push({
@@ -131,11 +153,18 @@ export default function TripDetailView({
   }
 
   // The map shows: active day's stops, or unmatched preview, or nothing.
+  // Once a budget is set, the day's stops come from the budget-fitted plan
+  // rather than the generated activity strings — the map has to agree with
+  // the itinerary the traveller is actually looking at.
   let mapStops: Place[] = [];
   if (activeTab.type === "day") {
-    mapStops = dayStops[activeTab.dayIdx] ?? [];
+    mapStops = budget.budgetActive
+      ? (budget.plan.days[activeTab.dayIdx]?.stops ?? []).map((s) => s.place)
+      : (dayStops[activeTab.dayIdx] ?? []);
   } else if (activeTab.type === "plan") {
     mapStops = unmatchedPlaces.slice(0, 12);
+  } else if (activeTab.type === "budget") {
+    mapStops = budget.plan.days.flatMap((d) => d.stops.map((s) => s.place));
   }
 
   return (
@@ -159,7 +188,13 @@ export default function TripDetailView({
           <span>{STYLE_LABEL[template.travelStyle]}</span>
           <span aria-hidden="true">·</span>
           <span className="font-semibold text-coral-600">
-            {template.estimatedBudget}
+            {budget.hydrated
+              ? `Est. ${formatRangeFromEur(
+                  budget.plan.total.minEur,
+                  budget.plan.total.maxEur,
+                  budget.settings.currency
+                )} total`
+              : template.estimatedBudget}
           </span>
           <span aria-hidden="true">·</span>
           <Link
@@ -208,7 +243,9 @@ export default function TripDetailView({
       {/* Two columns: content + sticky map */}
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <section className="space-y-5">
-          {activeTab.type === "day" ? (
+          {activeTab.type === "budget" ? (
+            <BudgetSection budget={budget} template={template} city={city} />
+          ) : activeTab.type === "day" ? (
             <DaySection
               day={template.itinerary[activeTab.dayIdx]}
               dayIdx={activeTab.dayIdx}
@@ -216,6 +253,7 @@ export default function TripDetailView({
               places={places}
               note={notes[activeTab.dayIdx] ?? ""}
               onNoteChange={(text) => setNote(activeTab.dayIdx, text)}
+              budget={budget}
             />
           ) : activeTab.type === "plan" ? (
             <PlanSection
@@ -272,6 +310,7 @@ function DaySection({
   places,
   note,
   onNoteChange,
+  budget,
 }: {
   day: TripTemplateDay;
   dayIdx: number;
@@ -279,8 +318,10 @@ function DaySection({
   places: Place[];
   note: string;
   onNoteChange: (text: string) => void;
+  budget: UseTripBudgetResult;
 }) {
   const [showNotes, setShowNotes] = useState(note.length > 0);
+  const dayPlan = budget.plan.days[dayIdx];
 
   return (
     <>
@@ -321,17 +362,114 @@ function DaySection({
         ) : null}
       </header>
 
-      <ol className="space-y-3">
-        {day.activities.map((activity, idx) => (
-          <TripCheckpoint
-            key={`${dayIdx}-${idx}`}
-            idx={idx}
-            activity={activity}
-            matchedPlace={matchPlaces(activity, places)[0] ?? null}
-          />
-        ))}
-      </ol>
+      {/* With a budget set, the day is the budget-fitted plan; without one
+          it stays the generated activity list, so nothing changes for a
+          traveller who never opens the Budget tab. */}
+      {budget.budgetActive && dayPlan ? (
+        <BudgetDayPlan
+          day={dayPlan}
+          settings={budget.settings}
+          progress={budget.progress}
+          onToggleDone={budget.toggleDone}
+          onLogSpend={budget.setSpend}
+        />
+      ) : (
+        <ol className="space-y-3">
+          {day.activities.map((activity, idx) => (
+            <TripCheckpoint
+              key={`${dayIdx}-${idx}`}
+              idx={idx}
+              activity={activity}
+              matchedPlace={matchPlaces(activity, places)[0] ?? null}
+            />
+          ))}
+        </ol>
+      )}
     </>
+  );
+}
+
+/**
+ * The Budget tab: set a ceiling, read the explainable plan summary, watch the
+ * live meter, and save / share / export the trip.
+ */
+function BudgetSection({
+  budget,
+  template,
+  city,
+}: {
+  budget: UseTripBudgetResult;
+  template: TripTemplate;
+  city: City;
+}) {
+  const { plan, settings, status } = budget;
+
+  return (
+    <div className="space-y-5">
+      <header className="space-y-2">
+        <h2 className="font-display text-2xl font-bold text-cocoa-800">
+          Budget tracker
+        </h2>
+        <p className="text-xs text-cocoa-500">
+          Costs are estimates derived from OpenStreetMap categories and always
+          shown as ranges — never quoted prices.
+        </p>
+      </header>
+
+      <BudgetSetupPanel
+        settings={settings}
+        onChange={budget.updateSettings}
+        onReset={budget.resetBudget}
+        budgetActive={budget.budgetActive}
+      />
+
+      {/* Explainable summary — why this plan fits (or doesn't). */}
+      <section
+        className={`rounded-3xl border p-5 ${
+          plan.overBudget
+            ? "border-amber-200 bg-amber-50"
+            : "border-cocoa-100 bg-coral-50"
+        }`}
+      >
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-cocoa-500">
+          The plan
+        </p>
+        <p className="mt-1 text-sm font-semibold text-cocoa-800">
+          {plan.summary}
+        </p>
+        <ul className="mt-3 space-y-1.5 text-xs text-cocoa-600">
+          {plan.days.map((day) => (
+            <li key={day.day}>
+              <span className="font-semibold text-cocoa-800">
+                Day {day.day}:
+              </span>{" "}
+              {day.reason}
+            </li>
+          ))}
+        </ul>
+        {plan.droppedStops.length > 0 ? (
+          <p className="mt-3 text-[11px] text-cocoa-500">
+            {plan.droppedStops.length} other mapped place
+            {plan.droppedStops.length === 1 ? "" : "s"} left off — see “To be
+            planned”.
+          </p>
+        ) : null}
+      </section>
+
+      <BudgetMeter plan={plan} status={status} settings={settings} />
+
+      <TripActions
+        tripKey={template.id}
+        defaultName={template.title}
+        city={city}
+        travelStyle={template.travelStyle}
+        plan={plan}
+        settings={settings}
+        progress={budget.progress}
+        status={status}
+        tips={template.tips}
+      />
+    </div>
   );
 }
 

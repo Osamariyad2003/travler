@@ -1,5 +1,7 @@
 "use client";
 
+import type { ReactNode } from "react";
+
 import {
   CATEGORY_COLORS,
   CATEGORY_EMOJI,
@@ -47,6 +49,16 @@ interface TripCheckpointProps {
   activity: string;
   /** Matched Place (best-effort substring match). Null when no match. */
   matchedPlace?: Place | null;
+  /**
+   * Replaces the free-text cost tier with a budget estimate range, e.g.
+   * "€0–5". Passed by the budget tracker so the card shows the same
+   * figure the meter is adding up.
+   */
+  costLabel?: string;
+  /** Dims the card and strikes the title once the stop is marked done. */
+  done?: boolean;
+  /** Extra controls rendered at the bottom of the card (done / spend). */
+  footer?: ReactNode;
 }
 
 function deriveTitle(activity: string, place: Place | null | undefined): string {
@@ -63,6 +75,9 @@ export default function TripCheckpoint({
   idx,
   activity,
   matchedPlace,
+  costLabel,
+  done = false,
+  footer,
 }: TripCheckpointProps) {
   const category = matchedPlace?.category;
   const score = category !== undefined ? POPULARITY_BY_CATEGORY[category] : null;
@@ -77,7 +92,13 @@ export default function TripCheckpoint({
 
   return (
     <li>
-      <article className="overflow-hidden rounded-2xl border border-cocoa-100 bg-white shadow-sm transition hover:border-coral-200 hover:shadow">
+      <article
+        className={`overflow-hidden rounded-2xl border bg-white shadow-sm transition hover:shadow ${
+          done
+            ? "border-emerald-200 bg-emerald-50/40"
+            : "border-cocoa-100 hover:border-coral-200"
+        }`}
+      >
         <div className="flex items-start gap-3 p-4">
           {/* Numbered marker matching the map's coral pins */}
           <span
@@ -91,7 +112,11 @@ export default function TripCheckpoint({
           <div className="min-w-0 flex-1">
             {/* Title row + "..." menu */}
             <div className="flex items-start justify-between gap-2">
-              <h3 className="font-display text-base font-bold leading-snug text-cocoa-800">
+              <h3
+                className={`font-display text-base font-bold leading-snug text-cocoa-800 ${
+                  done ? "line-through decoration-emerald-500/60" : ""
+                }`}
+              >
                 {idx + 1}. {title}
               </h3>
               <button
@@ -154,8 +179,16 @@ export default function TripCheckpoint({
               </p>
             ) : null}
 
-            {/* Cost footer */}
-            {matchedPlace?.estimatedCost ? (
+            {/* Cost footer — budget estimate when the tracker supplies one,
+                otherwise the place's own free-text tier. */}
+            {costLabel ? (
+              <p className="mt-2 text-[11px] text-cocoa-500">
+                <span className="font-semibold uppercase tracking-widest">
+                  Estimated cost
+                </span>{" "}
+                <span className="text-cocoa-800">{costLabel}</span>
+              </p>
+            ) : matchedPlace?.estimatedCost ? (
               <p className="mt-2 text-[11px] text-cocoa-500">
                 <span className="font-semibold uppercase tracking-widest">
                   Cost
@@ -165,6 +198,8 @@ export default function TripCheckpoint({
                 </span>
               </p>
             ) : null}
+
+            {footer}
           </div>
         </div>
       </article>

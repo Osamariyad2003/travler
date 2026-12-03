@@ -13,6 +13,7 @@ const NAV_LINKS = [
   { href: "/explore", label: "Explore" },
   { href: "/cities", label: "Cities" },
   { href: "/templates", label: "Trips" },
+  { href: "/trips", label: "My trips" },
   { href: "/submit", label: "Contribute" },
 ];
 

@@ -1,6 +1,10 @@
 import { doc, getDoc, setDoc } from "firebase/firestore";
 
-import { COLLECTIONS } from "./firestore";
+import {
+  COLLECTIONS,
+  rehydrateRouteCoordinates,
+  serializeRouteCoordinates,
+} from "./firestore";
 import { getDb } from "./firebase-db";
 import {
   POI_TARGET,
@@ -21,6 +25,7 @@ import type {
   TravelStyle,
   TripTemplate,
 } from "./types";
+import { estimateStopCost } from "./budget";
 import { slugify, titleCase } from "./utils";
 
 export interface GeneratedCityBundle {
@@ -55,7 +60,7 @@ async function readCachedBundle(
   try {
     const snap = await getDoc(doc(db, COLLECTIONS.generatedCityCache, cacheKey));
     if (!snap.exists()) return null;
-    return snap.data() as GeneratedCityBundle;
+    return fromCacheShape(snap.data());
   } catch (err) {
     console.warn("generateCity: Firestore cache read failed", err);
     return null;
@@ -69,10 +74,41 @@ async function writeCachedBundle(
   const db = getDb();
   if (!db) return;
   try {
-    await setDoc(doc(db, COLLECTIONS.generatedCityCache, cacheKey), bundle);
+    await setDoc(
+      doc(db, COLLECTIONS.generatedCityCache, cacheKey),
+      toCacheShape(bundle)
+    );
   } catch (err) {
     console.warn("generateCity: Firestore cache write failed", err);
   }
+}
+
+/**
+ * Firestore can't store an array inside an array, and `Route.coordinates` is
+ * exactly that (`Array<[lat, lng]>`). Converting it on the way in — and back
+ * on the way out — is what lets the shared cache persist at all; without it
+ * every write failed with "Nested arrays are not supported" and each cold
+ * instance re-hit the fair-use-only OSM/Overpass/OSRM endpoints.
+ */
+function toCacheShape(bundle: GeneratedCityBundle): Record<string, unknown> {
+  return {
+    ...bundle,
+    routes: bundle.routes.map((route) => ({
+      ...route,
+      coordinates: serializeRouteCoordinates(route.coordinates),
+    })),
+  };
+}
+
+function fromCacheShape(data: Record<string, unknown>): GeneratedCityBundle {
+  const bundle = data as unknown as GeneratedCityBundle;
+  return {
+    ...bundle,
+    routes: (bundle.routes ?? []).map((route) => ({
+      ...route,
+      coordinates: rehydrateRouteCoordinates(route.coordinates),
+    })),
+  };
 }
 
 export async function generateCity({
@@ -131,10 +167,19 @@ export async function generateCity({
     latitude: poi.latitude,
     longitude: poi.longitude,
     estimatedCost: defaultCost(poi),
+    // Numeric estimate range in EUR, derived from the tier + category above
+    // so the budget tracker has real numbers to add up. Baked into the
+    // cached bundle rather than re-derived on every render.
+    ...costRangeFor(poi),
     description: defaultDescription(poi),
     localTip:
       "Verify opening hours before visiting — OpenStreetMap data is community-edited.",
-    openingHours: poi.tags.opening_hours,
+    // Only set when OSM actually has the tag: Firestore rejects `undefined`,
+    // which was silently failing every cache write for cities whose POIs
+    // have no opening_hours.
+    ...(poi.tags.opening_hours
+      ? { openingHours: poi.tags.opening_hours }
+      : {}),
     source: "OpenStreetMap",
     status: "approved",
     createdAt: now,
@@ -178,6 +223,19 @@ function defaultCost(poi: OsmPoi): string {
   if (poi.category === "public_transport") return "Local fare";
   if (poi.category === "cheap_food") return "Budget";
   return "Varies";
+}
+
+/**
+ * Numeric cost estimate for a generated POI. Runs the same derivation the
+ * budget engine uses as its fallback, so a cached bundle and a freshly
+ * derived one always agree.
+ */
+function costRangeFor(poi: OsmPoi): { costMinEur: number; costMaxEur: number } {
+  const range = estimateStopCost({
+    category: poi.category,
+    estimatedCost: defaultCost(poi),
+  });
+  return { costMinEur: range.minEur, costMaxEur: range.maxEur };
 }
 
 function defaultDescription(poi: OsmPoi): string {

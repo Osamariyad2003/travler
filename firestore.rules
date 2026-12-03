@@ -7,6 +7,12 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function ownsTrip(tripId) {
+      return isSignedIn() && tripId is string &&
+        exists(/databases/$(database)/documents/savedTrips/$(tripId)) &&
+        get(/databases/$(database)/documents/savedTrips/$(tripId)).data.ownerId == request.auth.uid;
+    }
+
     function isAdmin() {
       return isSignedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
@@ -46,6 +52,30 @@ service cloud.firestore {
     match /generatedCityCache/{cacheKey} {
       allow read: if true;
       allow write: if true;
+    }
+
+    // Saved trips are private to their owner. The owner id is pinned on
+    // both create and update so a trip can't be re-assigned to someone else.
+    match /savedTrips/{tripId} {
+      allow read, delete: if isSignedIn() &&
+        resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        request.resource.data.ownerId == request.auth.uid;
+      allow update: if isSignedIn() &&
+        resource.data.ownerId == request.auth.uid &&
+        request.resource.data.ownerId == request.auth.uid;
+    }
+
+    // Public, read-only snapshots behind an unguessable share id. The
+    // document holds no ownerId and no logged spend — just the itinerary and
+    // its budget estimate — so publishing a link never exposes who made it
+    // or what they personally paid. Writes are pinned to the owner of the
+    // private trip it was published from, so a signed-in stranger can't
+    // overwrite or revoke someone else's link. Deleting it revokes the link.
+    match /sharedTrips/{shareId} {
+      allow read: if true;
+      allow create, update: if ownsTrip(request.resource.data.sourceTripId);
+      allow delete: if ownsTrip(resource.data.sourceTripId);
     }
 
     // Users can read/update only their own profile.

@@ -55,7 +55,14 @@ function withoutUndefined(data: Record<string, unknown>): Record<string, unknown
   );
 }
 
-function serializeRouteCoordinates(value: unknown): unknown {
+/**
+ * Firestore rejects an array held directly inside another array, so
+ * `Route.coordinates` (`Array<[lat, lng]>`) has to go in as
+ * `Array<{latitude, longitude}>`. Exported because every write path that
+ * stores a Route needs it — the seeder, the submission reviewer, and the
+ * generated-city cache.
+ */
+export function serializeRouteCoordinates(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
   return value.map((coord) => {
     if (Array.isArray(coord)) {
@@ -63,6 +70,30 @@ function serializeRouteCoordinates(value: unknown): unknown {
       return { latitude, longitude };
     }
     return coord;
+  });
+}
+
+/**
+ * The inverse of serializeRouteCoordinates: back to the `[lat, lng]` tuples
+ * Leaflet's Polyline wants. Tolerates the tuple shape already being there,
+ * in case a route was written by a client that didn't serialise.
+ */
+export function rehydrateRouteCoordinates(
+  value: unknown
+): Array<[number, number]> {
+  if (!Array.isArray(value)) return [];
+  return value.map((c: unknown) => {
+    if (Array.isArray(c)) return c as [number, number];
+    if (
+      typeof c === "object" &&
+      c !== null &&
+      "latitude" in c &&
+      "longitude" in c
+    ) {
+      const obj = c as { latitude: number; longitude: number };
+      return [obj.latitude, obj.longitude];
+    }
+    return c as [number, number];
   });
 }
 
@@ -122,22 +153,7 @@ export async function fetchPlacesForCity(cityId: string): Promise<Place[]> {
  */
 function rehydrateRouteCoords(data: DocumentData): DocumentData {
   if (!Array.isArray(data.coordinates)) return data;
-  return {
-    ...data,
-    coordinates: data.coordinates.map((c: unknown) => {
-      if (Array.isArray(c)) return c;
-      if (
-        typeof c === "object" &&
-        c !== null &&
-        "latitude" in c &&
-        "longitude" in c
-      ) {
-        const obj = c as { latitude: number; longitude: number };
-        return [obj.latitude, obj.longitude];
-      }
-      return c;
-    }),
-  };
+  return { ...data, coordinates: rehydrateRouteCoordinates(data.coordinates) };
 }
 
 export async function fetchRoutesForCity(cityId: string): Promise<Route[]> {

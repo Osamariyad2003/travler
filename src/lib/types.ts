@@ -54,7 +54,15 @@ export interface Place {
   category: PlaceCategory;
   latitude: number;
   longitude: number;
+  /** Free-text cost tier kept for display + backwards compatibility. */
   estimatedCost: string;
+  /**
+   * Optional numeric cost ESTIMATE as a range, in EUR. When absent,
+   * lib/budget.ts derives one from `estimatedCost` + `category`. Always a
+   * range — we have no pricing feed, so a single figure would be dishonest.
+   */
+  costMinEur?: number;
+  costMaxEur?: number;
   description: string;
   localTip: string;
   openingHours?: string;
