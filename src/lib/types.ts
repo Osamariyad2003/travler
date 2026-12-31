@@ -72,6 +72,22 @@ export interface Place {
   updatedAt: number;
 }
 
+export interface Hotel {
+  id: string;
+  name: string;
+  photoUrl?: string;
+  latitude: number;
+  longitude: number;
+  address: string;
+  category: string;
+  sourceUrl: string;
+  rating?: number;
+  reviewCount?: number;
+  pricePerNight?: string;
+  currency?: string;
+  available?: boolean;
+}
+
 export interface RouteStop {
   name: string;
   latitude: number;

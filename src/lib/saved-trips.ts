@@ -31,7 +31,7 @@ import { DEFAULT_BUDGET_SETTINGS } from "./budget-plan";
 import { EMPTY_PROGRESS, parseProgress, type TripProgress } from "./budget-tracking";
 import { getDb } from "./firebase-db";
 import { isCurrencyCode } from "./currency";
-import type { City, Place, TravelStyle } from "./types";
+import type { City, Hotel, Place, TravelStyle } from "./types";
 
 export const SAVED_TRIP_COLLECTIONS = {
   savedTrips: "savedTrips",
@@ -51,6 +51,7 @@ export interface SavedTrip {
   ownerId: string;
   name: string;
   city: City;
+  hotel: Hotel | null;
   days: number;
   travelStyle: TravelStyle;
   itinerary: SavedTripDay[];
@@ -74,6 +75,7 @@ export interface SaveTripInput {
   ownerId: string;
   name: string;
   city: City;
+  hotel?: Hotel | null;
   days: number;
   travelStyle: TravelStyle;
   itinerary: SavedTripDay[];
@@ -126,6 +128,7 @@ function serializeTrip(input: SaveTripInput, now: number) {
     ownerId: input.ownerId,
     name: input.name.trim().slice(0, 120) || "Untitled trip",
     city: input.city,
+    hotel: input.hotel ?? null,
     days: input.days,
     travelStyle: input.travelStyle,
     itinerary: input.itinerary.map((day) => ({
@@ -172,6 +175,9 @@ function parseTrip(id: string, data: Record<string, unknown>): SavedTrip {
     ownerId: String(data.ownerId ?? ""),
     name: String(data.name ?? "Untitled trip"),
     city: data.city as City,
+    hotel: typeof data.hotel === "object" && data.hotel !== null
+      ? (data.hotel as Hotel)
+      : null,
     days: Number(data.days) || itinerary.length || 1,
     travelStyle: (data.travelStyle as TravelStyle) ?? "budget",
     itinerary,

@@ -14,6 +14,7 @@ import {
 } from "@/lib/use-trip-budget";
 import type {
   City,
+  Hotel,
   Place,
   TripTemplate,
   TripTemplateDay,
@@ -62,6 +63,7 @@ function matchPlaces(activity: string, places: Place[]): Place[] {
 type Tab =
   | { id: string; type: "plan"; label: string }
   | { id: string; type: "budget"; label: string }
+  | { id: string; type: "stay"; label: string }
   | { id: string; type: "day"; label: string; dayIdx: number }
   | { id: string; type: "notes"; label: string };
 
@@ -109,6 +111,7 @@ export default function TripDetailView({
   const tabs: Tab[] = useMemo(() => {
     const out: Tab[] = [
       { id: "plan", type: "plan", label: "To be planned" },
+      { id: "stay", type: "stay", label: "Stay" },
       { id: "budget", type: "budget", label: "Budget" },
     ];
     template.itinerary.forEach((d, idx) => {
@@ -126,6 +129,31 @@ export default function TripDetailView({
   const firstDayId = tabs.find((t) => t.type === "day")?.id ?? "plan";
   const [activeTabId, setActiveTabId] = useState<string>(firstDayId);
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
+
+  const hotelKey = `traveler:hotel:${template.id}`;
+  const [selectedHotel, setSelectedHotel] = useState<Hotel | null>(null);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(hotelKey);
+      if (raw) setSelectedHotel(JSON.parse(raw) as Hotel);
+    } catch {
+      // Ignore unavailable or invalid local storage.
+    }
+  }, [hotelKey]);
+
+  function chooseHotel(hotel: Hotel | null) {
+    setSelectedHotel(hotel);
+    try {
+      if (hotel) {
+        window.localStorage.setItem(hotelKey, JSON.stringify(hotel));
+      } else {
+        window.localStorage.removeItem(hotelKey);
+      }
+    } catch {
+      // Selection still works for the current session.
+    }
+  }
 
   // Per-day notes, persisted to localStorage keyed by template id.
   const notesKey = `traveler:notes:${template.id}`;
@@ -244,7 +272,19 @@ export default function TripDetailView({
       <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
         <section className="space-y-5">
           {activeTab.type === "budget" ? (
-            <BudgetSection budget={budget} template={template} city={city} />
+            <BudgetSection
+              budget={budget}
+              template={template}
+              city={city}
+              hotel={selectedHotel}
+            />
+          ) : activeTab.type === "stay" ? (
+            <StaySection
+              tripKey={template.id}
+              city={city}
+              selectedHotel={selectedHotel}
+              onSelect={chooseHotel}
+            />
           ) : activeTab.type === "day" ? (
             <DaySection
               day={template.itinerary[activeTab.dayIdx]}
@@ -397,10 +437,12 @@ function BudgetSection({
   budget,
   template,
   city,
+  hotel,
 }: {
   budget: UseTripBudgetResult;
   template: TripTemplate;
   city: City;
+  hotel: Hotel | null;
 }) {
   const { plan, settings, status } = budget;
 
@@ -468,7 +510,373 @@ function BudgetSection({
         progress={budget.progress}
         status={status}
         tips={template.tips}
+        hotel={hotel}
       />
+    </div>
+  );
+}
+
+function StaySection({
+  tripKey,
+  city,
+  selectedHotel,
+  onSelect,
+}: {
+  tripKey: string;
+  city: City;
+  selectedHotel: Hotel | null;
+  onSelect: (hotel: Hotel | null) => void;
+}) {
+  const [area, setArea] = useState("");
+  const [hotels, setHotels] = useState<Hotel[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+  const [guests, setGuests] = useState("2");
+  const [bookings, setBookings] = useState<Record<string, boolean>>({});
+  const bookingKey = `traveler:booking:${tripKey}`;
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(bookingKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as {
+        checkIn?: string;
+        checkOut?: string;
+        guests?: string;
+        bookings?: Record<string, boolean>;
+      };
+      setCheckIn(saved.checkIn ?? "");
+      setCheckOut(saved.checkOut ?? "");
+      setGuests(saved.guests ?? "2");
+      setBookings(saved.bookings ?? {});
+    } catch {
+      // Booking progress is optional and can remain in this session.
+    }
+  }, [bookingKey]);
+
+  function saveBookingProgress(
+    nextBookings: Record<string, boolean>,
+    nextCheckIn = checkIn,
+    nextCheckOut = checkOut,
+    nextGuests = guests
+  ) {
+    setBookings(nextBookings);
+    try {
+      window.localStorage.setItem(
+        bookingKey,
+        JSON.stringify({
+          checkIn: nextCheckIn,
+          checkOut: nextCheckOut,
+          guests: nextGuests,
+          bookings: nextBookings,
+        })
+      );
+    } catch {
+      // The UI still reflects changes for the current session.
+    }
+  }
+
+  async function searchHotels(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const areaQuery = area.trim();
+    const query = areaQuery
+      ? `hotel near ${areaQuery}, ${city.name}, ${city.country}`
+      : `hotel in ${city.name}, ${city.country}`;
+
+    setLoading(true);
+    setSearched(true);
+    setError(null);
+    try {
+      const hotelParams = new URLSearchParams({ q: query });
+      if (checkIn) hotelParams.set("checkIn", checkIn);
+      if (checkOut) hotelParams.set("checkOut", checkOut);
+      hotelParams.set("guests", guests);
+      const response = await fetch(`/api/hotels?${hotelParams.toString()}`);
+      const data = (await response.json()) as {
+        hotels?: Hotel[];
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(data.error || "Hotel search failed.");
+      }
+      setHotels(data.hotels ?? []);
+    } catch (err) {
+      setHotels([]);
+      setError(err instanceof Error ? err.message : "Hotel search failed.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <header className="space-y-2">
+        <h2 className="font-display text-2xl font-bold text-cocoa-800">
+          Find a stay
+        </h2>
+        <p className="text-xs leading-5 text-cocoa-500">
+          Search a neighborhood or landmark, then select one hotel for this
+          trip. Results come from OpenStreetMap and may not include live prices.
+        </p>
+      </header>
+
+      <section className="rounded-2xl border border-cocoa-100 bg-coral-50 p-4">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-cocoa-500">
+          Booking details
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <label className="block">
+            <span className="text-xs font-semibold text-cocoa-700">Check-in</span>
+            <input
+              type="date"
+              value={checkIn}
+              onChange={(event) => {
+                setCheckIn(event.target.value);
+                saveBookingProgress(bookings, event.target.value, checkOut, guests);
+              }}
+              className="form-input mt-1"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-cocoa-700">Check-out</span>
+            <input
+              type="date"
+              value={checkOut}
+              min={checkIn || undefined}
+              onChange={(event) => {
+                setCheckOut(event.target.value);
+                saveBookingProgress(bookings, checkIn, event.target.value, guests);
+              }}
+              className="form-input mt-1"
+            />
+          </label>
+          <label className="block">
+            <span className="text-xs font-semibold text-cocoa-700">Guests</span>
+            <select
+              value={guests}
+              onChange={(event) => {
+                setGuests(event.target.value);
+                saveBookingProgress(bookings, checkIn, checkOut, event.target.value);
+              }}
+              className="form-input mt-1"
+            >
+              {[1, 2, 3, 4, 5, 6].map((count) => (
+                <option key={count} value={count}>
+                  {count} guest{count === 1 ? "" : "s"}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      {selectedHotel ? (
+        <article className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+          {selectedHotel.photoUrl ? (
+            <img
+              src={selectedHotel.photoUrl}
+              alt={selectedHotel.name}
+              className="mb-3 h-44 w-full rounded-xl object-cover"
+              onError={(event) => {
+                event.currentTarget.onerror = null;
+                event.currentTarget.src =
+                  "https://images.unsplash.com/photo-1566073771259-6a8506099945";
+              }}
+            />
+          ) : null}
+          <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700">
+            Selected stay
+          </p>
+          <h3 className="mt-1 font-display text-lg font-bold text-cocoa-800">
+            {selectedHotel.name}
+          </h3>
+          {selectedHotel.address ? (
+            <p className="mt-1 text-xs text-cocoa-600">{selectedHotel.address}</p>
+          ) : null}
+          <div className="mt-3 flex flex-wrap gap-3">
+            <a
+              href={`https://www.booking.com/searchresults.html?ss=${encodeURIComponent(
+                `${selectedHotel.name}, ${city.name}, ${city.country}`
+              )}${checkIn ? `&checkin=${checkIn}` : ""}${checkOut ? `&checkout=${checkOut}` : ""}&group_adults=${guests}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-semibold text-coral-600 hover:underline"
+            >
+              Search rooms →
+            </a>
+            <a
+              href={selectedHotel.sourceUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs font-semibold text-coral-600 hover:underline"
+            >
+              View on OpenStreetMap →
+            </a>
+            <button
+              type="button"
+              onClick={() => onSelect(null)}
+              className="text-xs font-semibold text-cocoa-500 hover:text-red-700 hover:underline"
+            >
+              Remove
+            </button>
+          </div>
+        </article>
+      ) : null}
+
+      <form onSubmit={searchHotels} className="flex gap-2">
+        <label className="block flex-1">
+          <span className="sr-only">Search area</span>
+          <input
+            type="search"
+            value={area}
+            onChange={(event) => setArea(event.target.value)}
+            placeholder={`Area or landmark in ${city.name}`}
+            className="form-input"
+          />
+        </label>
+        <button
+          type="submit"
+          disabled={loading}
+          className="btn-primary flex-shrink-0 !px-4"
+        >
+          {loading ? "Searching…" : "Search"}
+        </button>
+      </form>
+
+      <section className="rounded-2xl border border-cocoa-100 bg-white p-4">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-cocoa-500">
+              Trip booking flow
+            </p>
+            <h3 className="mt-1 font-display text-lg font-bold text-cocoa-800">
+              Before departure
+            </h3>
+          </div>
+          <span className="text-xs font-semibold text-coral-600">
+            {Object.values(bookings).filter(Boolean).length}/5 complete
+          </span>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {[
+            ["hotel", "Book the selected hotel"],
+            ["transport", "Confirm flights or train tickets"],
+            ["airport", "Arrange airport or station transfer"],
+            ["activities", "Reserve paid activities"],
+            ["insurance", "Add travel insurance"],
+          ].map(([key, label]) => (
+            <label
+              key={key}
+              className="flex cursor-pointer items-center gap-2 rounded-xl border border-cocoa-100 px-3 py-2.5 text-xs font-semibold text-cocoa-700"
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(bookings[key])}
+                onChange={(event) => {
+                  saveBookingProgress({
+                    ...bookings,
+                    [key]: event.target.checked,
+                  });
+                }}
+                className="h-4 w-4 accent-[#f17f67]"
+              />
+              {label}
+            </label>
+          ))}
+        </div>
+        {Object.values(bookings).filter(Boolean).length === 5 ? (
+          <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+            Your main trip bookings are complete. Save the confirmation details and keep them offline.
+          </p>
+        ) : null}
+      </section>
+
+      {error ? (
+        <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          {error}
+        </p>
+      ) : null}
+
+      {searched && !loading && !error && hotels.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-cocoa-200 p-5 text-sm text-cocoa-500">
+          No stays matched that area. Try a broader neighborhood or city centre.
+        </p>
+      ) : null}
+
+      {hotels.length > 0 ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          {hotels.map((hotel) => {
+            const isSelected = selectedHotel?.id === hotel.id;
+            return (
+              <article
+                key={hotel.id}
+                className={`rounded-2xl border p-4 ${
+                  isSelected
+                    ? "border-coral-400 bg-coral-50"
+                    : "border-cocoa-100 bg-white"
+                }`}
+              >
+                {hotel.photoUrl ? (
+                  <div className="relative mb-3 h-36 overflow-hidden rounded-xl bg-cocoa-100">
+                    <img
+                      src={hotel.photoUrl}
+                      alt={hotel.name}
+                      className="h-full w-full object-cover"
+                      loading="lazy"
+                      onError={(event) => {
+                        event.currentTarget.onerror = null;
+                        event.currentTarget.src =
+                          "https://images.unsplash.com/photo-1566073771259-6a8506099945";
+                      }}
+                    />
+                  </div>
+                ) : null}
+                <p className="text-[10px] font-bold uppercase tracking-widest text-coral-600">
+                  {hotel.category.replaceAll("_", " ")}
+                </p>
+                <h3 className="mt-1 line-clamp-2 font-display text-base font-bold text-cocoa-800">
+                  {hotel.name}
+                </h3>
+                {hotel.address ? (
+                  <p className="mt-1 line-clamp-2 text-xs text-cocoa-500">
+                    {hotel.address}
+                  </p>
+                ) : null}
+                {(hotel.rating || hotel.pricePerNight) ? (
+                  <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-cocoa-600">
+                    {hotel.rating ? (
+                      <span>★ {hotel.rating.toFixed(1)}{hotel.reviewCount ? ` (${hotel.reviewCount})` : ""}</span>
+                    ) : null}
+                    {hotel.pricePerNight ? (
+                      <span>{hotel.currency ?? "EUR"} {hotel.pricePerNight} / night</span>
+                    ) : null}
+                  </div>
+                ) : null}
+                <div className="mt-3 flex items-center justify-between gap-2">
+                  <a
+                    href={hotel.sourceUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-cocoa-500 hover:text-coral-600 hover:underline"
+                  >
+                    View hotel
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(hotel)}
+                    className={isSelected ? "btn-ghost !px-3 !py-1.5 text-xs" : "btn-primary !px-3 !py-1.5 text-xs"}
+                  >
+                    {isSelected ? "Selected" : "Select"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }

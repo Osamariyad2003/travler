@@ -7,11 +7,6 @@ import { useAuthUser } from "@/lib/auth-client";
 import type { BudgetPlan, BudgetSettings } from "@/lib/budget-plan";
 import type { BudgetStatus, TripProgress } from "@/lib/budget-tracking";
 import {
-  FREE_SAVED_TRIP_LIMIT,
-  useProStatus,
-  type ProFeature,
-} from "@/lib/pro";
-import {
   listTrips,
   saveTrip,
   shareTrip,
@@ -20,8 +15,7 @@ import {
   type SavedTripDay,
 } from "@/lib/saved-trips";
 import { exportTripPdf } from "@/lib/trip-pdf";
-import type { City, TravelStyle } from "@/lib/types";
-import UpgradeModal from "@/components/pro/UpgradeModal";
+import type { City, Hotel, TravelStyle } from "@/lib/types";
 
 interface TripActionsProps {
   /** Stable key for this trip view — the template id. */
@@ -34,19 +28,19 @@ interface TripActionsProps {
   progress: TripProgress;
   status: BudgetStatus;
   tips: string[];
+  hotel: Hotel | null;
 }
 
 /** Remembers which saved trip this view maps to, so saving updates it. */
 const SAVED_ID_PREFIX = "traveler:saved-trip-id:";
 
-type Notice = { tone: "ok" | "warn" | "error"; text: string } | null;
+type Notice = { tone: "ok" | "error"; text: string } | null;
 
 /**
  * Save / share / export actions for a trip.
  *
- * Save is free up to FREE_SAVED_TRIP_LIMIT trips; share links and PDF export
- * are Pro. Each gate opens the one upgrade modal rather than hiding the
- * button, so the boundary stays visible (and demoable).
+ * Saving and sharing write to the owner's account, so they need one. PDF
+ * export is built entirely in the browser and doesn't — it works signed out.
  */
 export default function TripActions({
   tripKey,
@@ -58,9 +52,9 @@ export default function TripActions({
   progress,
   status,
   tips,
+  hotel,
 }: TripActionsProps) {
   const { user, loading: authLoading } = useAuthUser();
-  const { isPro } = useProStatus();
 
   const [name, setName] = useState(defaultName);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -68,7 +62,6 @@ export default function TripActions({
   const [tripCount, setTripCount] = useState<number | null>(null);
   const [busy, setBusy] = useState<null | "save" | "share" | "pdf">(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [gate, setGate] = useState<ProFeature | null>(null);
 
   const idKey = `${SAVED_ID_PREFIX}${tripKey}`;
 
@@ -80,7 +73,6 @@ export default function TripActions({
     }
   }, [idKey]);
 
-  // How many trips the account already has, for the free-tier limit.
   const refreshTrips = useCallback(async () => {
     if (!user) {
       setTripCount(null);
@@ -110,6 +102,7 @@ export default function TripActions({
       ownerId: user?.uid ?? "",
       name,
       city,
+      hotel,
       days: settings.days,
       travelStyle,
       itinerary: buildItinerary(),
@@ -121,18 +114,7 @@ export default function TripActions({
 
   async function handleSave() {
     if (!user) return;
-    // Free tier: the limit applies to NEW trips only — updating one you
-    // already own is never blocked, or you'd be locked out of your own data.
     const isNew = !savedId;
-    if (
-      isNew &&
-      !isPro &&
-      tripCount !== null &&
-      tripCount >= FREE_SAVED_TRIP_LIMIT
-    ) {
-      setGate("unlimited-trips");
-      return;
-    }
 
     setBusy("save");
     setNotice(null);
@@ -157,10 +139,6 @@ export default function TripActions({
 
   async function handleShare() {
     if (!user) return;
-    if (!isPro) {
-      setGate("share-link");
-      return;
-    }
     setBusy("share");
     setNotice(null);
 
@@ -213,10 +191,6 @@ export default function TripActions({
   }
 
   async function handlePdf() {
-    if (!isPro) {
-      setGate("pdf-export");
-      return;
-    }
     setBusy("pdf");
     setNotice(null);
     try {
@@ -243,21 +217,11 @@ export default function TripActions({
     }
   }
 
-  const atFreeLimit =
-    !isPro && tripCount !== null && tripCount >= FREE_SAVED_TRIP_LIMIT && !savedId;
-
   return (
     <section className="rounded-3xl border border-cocoa-100 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-display text-lg font-bold text-cocoa-800">
-          Save &amp; share
-        </h3>
-        {isPro ? (
-          <span className="rounded-full bg-coral-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-widest text-coral-700">
-            Pro
-          </span>
-        ) : null}
-      </div>
+      <h3 className="font-display text-lg font-bold text-cocoa-800">
+        Save &amp; share
+      </h3>
 
       <label className="mt-3 block">
         <span className="text-[11px] font-semibold uppercase tracking-widest text-cocoa-500">
@@ -273,10 +237,6 @@ export default function TripActions({
       </label>
 
       <div className="mt-4 flex flex-wrap gap-2">
-        {/* Save and share write to the owner's account, so they need one.
-            PDF export is built entirely in the browser and doesn't — it's
-            gated on Pro alone, which also keeps the upgrade modal (and its
-            demo toggle) reachable for a signed-out visitor. */}
         {user ? (
           <>
             <button
@@ -302,7 +262,6 @@ export default function TripActions({
                 : shareId
                   ? "Copy share link"
                   : "Create share link"}
-              {isPro ? null : <ProBadge />}
             </button>
           </>
         ) : null}
@@ -313,7 +272,6 @@ export default function TripActions({
           className="btn-ghost !px-4 !py-2 text-xs"
         >
           {busy === "pdf" ? "Building PDF…" : "Export PDF"}
-          {isPro ? null : <ProBadge />}
         </button>
       </div>
 
@@ -328,7 +286,7 @@ export default function TripActions({
             Sign in
           </Link>{" "}
           to save this trip to your account or publish a share link. The budget
-          tracker keeps working either way — it saves in this browser.
+          tracker and PDF export work either way — they run in your browser.
         </p>
       ) : (
         <>
@@ -352,12 +310,9 @@ export default function TripActions({
           ) : null}
 
           <p className="mt-3 text-[11px] text-cocoa-400">
-            {isPro
-              ? "Pro: unlimited saved trips, PDF export and share links."
-              : `Free tier: ${
-                  tripCount === null ? "up to" : `${tripCount} of`
-                } ${FREE_SAVED_TRIP_LIMIT} saved trips.`}
-            {atFreeLimit ? " You've reached the free limit." : ""}{" "}
+            {tripCount === null
+              ? null
+              : `${tripCount} trip${tripCount === 1 ? "" : "s"} saved. `}
             <Link
               href="/trips"
               className="font-semibold text-coral-600 hover:underline"
@@ -374,28 +329,12 @@ export default function TripActions({
           className={`mt-3 break-words rounded-xl border px-3 py-2 text-xs ${
             notice.tone === "error"
               ? "border-red-200 bg-red-50 text-red-800"
-              : notice.tone === "warn"
-                ? "border-amber-200 bg-amber-50 text-amber-900"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-emerald-200 bg-emerald-50 text-emerald-800"
           }`}
         >
           {notice.text}
         </p>
       ) : null}
-
-      <UpgradeModal
-        open={gate !== null}
-        feature={gate ?? "pdf-export"}
-        onClose={() => setGate(null)}
-      />
     </section>
-  );
-}
-
-function ProBadge() {
-  return (
-    <span className="ml-1 rounded-full bg-coral-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-coral-700">
-      Pro
-    </span>
   );
 }

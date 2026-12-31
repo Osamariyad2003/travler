@@ -83,25 +83,6 @@ FX API, and no network call to display a number.
 
 ---
 
-## 🔓 Free vs Pro
-
-Gating runs through a single `isPro` check (`lib/pro.ts`).
-
-| | Free | Pro |
-| :--- | :---: | :---: |
-| Budget tracker (all of it) | ✅ | ✅ |
-| Saved trips | 3 | Unlimited |
-| Offline PDF export | — | ✅ |
-| Public share links | — | ✅ |
-
-**No payments are wired up.** `startProCheckout()` in `lib/pro.ts` is the
-marked integration point for Stripe Checkout — replace its body with a call to
-a route that creates a Checkout Session, and have the webhook write the plan
-onto the user's Firestore profile. Until then, the upgrade modal carries a
-**demo toggle** that unlocks Pro locally (stored in your browser only) so the
-premium features are fully demonstrable. Setting `NEXT_PUBLIC_PRO_DEMO=true`
-makes an entire deploy behave as Pro.
-
 > Saving and sharing need Firebase Auth plus the updated rules —
 > run `npm run deploy:rules` after pulling, or saves will be rejected.
 

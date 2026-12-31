@@ -1,18 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuthUser } from "@/lib/auth-client";
 import { midpoint } from "@/lib/budget";
 import { optimizeToBudget, totalCeilingEur } from "@/lib/budget-plan";
 import { computeBudgetStatus } from "@/lib/budget-tracking";
 import { formatMoneyFromEur, formatRangeFromEur } from "@/lib/currency";
-import {
-  FREE_SAVED_TRIP_LIMIT,
-  useProStatus,
-  type ProFeature,
-} from "@/lib/pro";
 import {
   deleteTrip,
   listTrips,
@@ -22,7 +17,6 @@ import {
   type SavedTrip,
 } from "@/lib/saved-trips";
 import { exportTripPdf } from "@/lib/trip-pdf";
-import UpgradeModal from "@/components/pro/UpgradeModal";
 
 /**
  * The saved-trips list under "Trips".
@@ -33,12 +27,12 @@ import UpgradeModal from "@/components/pro/UpgradeModal";
  */
 export default function SavedTripsList() {
   const { user, loading: authLoading } = useAuthUser();
-  const { isPro } = useProStatus();
 
   const [trips, setTrips] = useState<SavedTrip[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [gate, setGate] = useState<ProFeature | null>(null);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | "shared" | "hotel">("all");
 
   const refresh = useCallback(async () => {
     if (!user) {
@@ -60,11 +54,32 @@ export default function SavedTripsList() {
     return { plan, status };
   }
 
+  const filteredTrips = useMemo(() => {
+    if (!trips) return [];
+    const normalized = query.trim().toLowerCase();
+    return trips.filter((trip) => {
+      if (
+        statusFilter === "shared" &&
+        !trip.shareId
+      ) return false;
+      if (
+        statusFilter === "hotel" &&
+        !trip.hotel
+      ) return false;
+      if (!normalized) return true;
+      return [
+        trip.name,
+        trip.city?.name,
+        trip.city?.country,
+        trip.hotel?.name,
+        trip.hotel?.address,
+      ]
+        .filter((value): value is string => typeof value === "string")
+        .some((value) => value.toLowerCase().includes(normalized));
+    });
+  }, [trips, query, statusFilter]);
+
   async function handleShare(trip: SavedTrip) {
-    if (!isPro) {
-      setGate("share-link");
-      return;
-    }
     setBusyId(trip.id);
     setNotice(null);
     const result = await shareTrip({
@@ -72,6 +87,7 @@ export default function SavedTripsList() {
       ownerId: trip.ownerId,
       name: trip.name,
       city: trip.city,
+      hotel: trip.hotel,
       days: trip.days,
       travelStyle: trip.travelStyle,
       itinerary: trip.itinerary,
@@ -104,10 +120,6 @@ export default function SavedTripsList() {
   }
 
   async function handlePdf(trip: SavedTrip) {
-    if (!isPro) {
-      setGate("pdf-export");
-      return;
-    }
     setBusyId(trip.id);
     setNotice(null);
     try {
@@ -164,8 +176,7 @@ export default function SavedTripsList() {
           to see them here.
         </p>
         <p className="mt-2 text-xs text-cocoa-500">
-          The budget tracker itself is free and needs no account — it saves in
-          your browser.
+          The budget tracker needs no account — it saves in your browser.
         </p>
       </div>
     );
@@ -173,12 +184,6 @@ export default function SavedTripsList() {
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-cocoa-500">
-        {isPro
-          ? "Pro: unlimited saved trips, PDF export and public share links."
-          : `Free tier: ${trips?.length ?? 0} of ${FREE_SAVED_TRIP_LIMIT} saved trips. PDF export and share links are Pro.`}
-      </p>
-
       {notice ? (
         <p
           role="status"
@@ -186,6 +191,35 @@ export default function SavedTripsList() {
         >
           {notice}
         </p>
+      ) : null}
+
+      {trips && trips.length > 0 ? (
+        <div className="grid gap-2 rounded-2xl border border-cocoa-100 bg-coral-50 p-3 sm:grid-cols-[1fr_auto]">
+          <label className="block">
+            <span className="sr-only">Search trips</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search trip, city, country, or hotel…"
+              className="form-input bg-white"
+            />
+          </label>
+          <label>
+            <span className="sr-only">Filter trips</span>
+            <select
+              value={statusFilter}
+              onChange={(event) =>
+                setStatusFilter(event.target.value as "all" | "shared" | "hotel")
+              }
+              className="form-input min-w-32 bg-white"
+            >
+              <option value="all">All trips</option>
+              <option value="shared">Shared trips</option>
+              <option value="hotel">With hotel</option>
+            </select>
+          </label>
+        </div>
       ) : null}
 
       {trips === null ? (
@@ -200,9 +234,25 @@ export default function SavedTripsList() {
             Plan a trip →
           </Link>
         </div>
+      ) : filteredTrips.length === 0 ? (
+        <div className="rounded-3xl border border-dashed border-cocoa-200 bg-coral-50 p-6">
+          <p className="text-sm text-cocoa-700">
+            No trips match your search or filter.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setStatusFilter("all");
+            }}
+            className="mt-3 text-xs font-semibold text-coral-600 hover:underline"
+          >
+            Clear search
+          </button>
+        </div>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {trips.map((trip) => {
+          {filteredTrips.map((trip) => {
             const { plan, status } = replan(trip);
             const ceiling = totalCeilingEur(trip.settings);
             const stopCount = trip.itinerary.reduce(
@@ -225,6 +275,11 @@ export default function SavedTripsList() {
                       {trip.days} day{trip.days === 1 ? "" : "s"} · {stopCount}{" "}
                       stop{stopCount === 1 ? "" : "s"}
                     </p>
+                    {trip.hotel ? (
+                      <p className="mt-2 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800">
+                        Stay: {trip.hotel.name}
+                      </p>
+                    ) : null}
                   </div>
                   {trip.shareId ? (
                     <span className="flex-shrink-0 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-emerald-700">
@@ -312,11 +367,6 @@ export default function SavedTripsList() {
                     className="btn-ghost !px-3 !py-1.5 text-[11px]"
                   >
                     {trip.shareId ? "Copy link" : "Share"}
-                    {isPro ? null : (
-                      <span className="ml-1 rounded-full bg-coral-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-coral-700">
-                        Pro
-                      </span>
-                    )}
                   </button>
                   {trip.shareId ? (
                     <button
@@ -335,11 +385,6 @@ export default function SavedTripsList() {
                     className="btn-ghost !px-3 !py-1.5 text-[11px]"
                   >
                     PDF
-                    {isPro ? null : (
-                      <span className="ml-1 rounded-full bg-coral-100 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-widest text-coral-700">
-                        Pro
-                      </span>
-                    )}
                   </button>
                   <button
                     type="button"
@@ -355,12 +400,6 @@ export default function SavedTripsList() {
           })}
         </ul>
       )}
-
-      <UpgradeModal
-        open={gate !== null}
-        feature={gate ?? "share-link"}
-        onClose={() => setGate(null)}
-      />
     </div>
   );
 }
