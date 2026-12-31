@@ -119,7 +119,7 @@ async function rapidApiTripAdvisorSearch(
         pricePerNight: priceText || undefined,
         currency: "USD",
         available: true,
-      } satisfies Hotel;
+      } as Hotel;
     });
 }
 
@@ -160,32 +160,31 @@ async function foursquareHotelSearch(query: string): Promise<Hotel[]> {
     }>;
   };
 
-  return (data.results ?? [])
-    .map((place) => {
-      const coords = place.geocodes?.main;
-      if (!coords) return null;
-      const photo = place.photos?.[0];
-      const photoUrl = photo ? `${photo.prefix}800x500${photo.suffix}` : undefined;
-      const category = place.categories?.[0]?.name ?? "hotel";
-
-      return {
-        id: `fsq-${place.fsq_id}`,
-        name: place.name,
-        photoUrl,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        address:
-          place.location?.formatted_address ??
-          [place.location?.address, place.location?.locality, place.location?.country].filter(Boolean).join(", ") ??
-          geo.name,
-        category,
-        sourceUrl:
-          place.website ??
-          `https://foursquare.com/v/${place.fsq_id}`,
-        rating: place.rating ? place.rating / 2 : undefined,
-      } satisfies Hotel;
-    })
-    .filter((h): h is Hotel => h !== null);
+  const results: Hotel[] = [];
+  for (const place of data.results ?? []) {
+    const coords = place.geocodes?.main;
+    if (!coords) continue;
+    const photo = place.photos?.[0];
+    const photoUrl = photo ? `${photo.prefix}800x500${photo.suffix}` : undefined;
+    const category = place.categories?.[0]?.name ?? "hotel";
+    results.push({
+      id: `fsq-${place.fsq_id}`,
+      name: place.name,
+      photoUrl,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+      address:
+        place.location?.formatted_address ??
+        [place.location?.address, place.location?.locality, place.location?.country].filter(Boolean).join(", ") ??
+        geo.name,
+      category,
+      sourceUrl:
+        place.website ??
+        `https://foursquare.com/v/${place.fsq_id}`,
+      rating: place.rating ? place.rating / 2 : undefined,
+    });
+  }
+  return results;
 }
 
 // ── Google Places (Nearby Search) ──────────────────────────────────────────
@@ -219,34 +218,31 @@ async function googlePlacesHotelSearch(query: string): Promise<Hotel[]> {
     }>;
   };
 
-  return (data.results ?? [])
-    .filter((p) => p.business_status !== "CLOSED_PERMANENTLY")
-    .slice(0, 20)
-    .map((place) => {
-      const loc = place.geometry?.location;
-      if (!loc) return null;
-      const photoRef = place.photos?.[0]?.photo_reference;
-      const photoUrl = photoRef
-        ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=${photoRef}&key=${key}`
-        : undefined;
-      const priceTier = place.price_level != null
-        ? ["Budget", "Economy", "Mid-range", "Upscale", "Luxury"][place.price_level]
-        : undefined;
-
-      return {
-        id: `gp-${place.place_id}`,
-        name: place.name,
-        photoUrl,
-        latitude: loc.lat,
-        longitude: loc.lng,
-        address: place.vicinity ?? geo.name,
-        category: priceTier ?? "lodging",
-        sourceUrl: `https://www.google.com/maps/place/?q=place_id:${place.place_id}`,
-        rating: place.rating,
-        reviewCount: place.user_ratings_total,
-      } satisfies Hotel;
-    })
-    .filter((h): h is Hotel => h !== null);
+  const results: Hotel[] = [];
+  for (const place of (data.results ?? []).filter((p: { business_status?: string }) => p.business_status !== "CLOSED_PERMANENTLY").slice(0, 20)) {
+    const loc = place.geometry?.location;
+    if (!loc) continue;
+    const photoRef = place.photos?.[0]?.photo_reference;
+    const photoUrl = photoRef
+      ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=800&photo_reference=${photoRef}&key=${key}`
+      : undefined;
+    const priceTier = place.price_level != null
+      ? ["Budget", "Economy", "Mid-range", "Upscale", "Luxury"][place.price_level]
+      : undefined;
+    results.push({
+      id: `gp-${place.place_id}`,
+      name: place.name,
+      photoUrl,
+      latitude: loc.lat,
+      longitude: loc.lng,
+      address: place.vicinity ?? geo.name,
+      category: priceTier ?? "lodging",
+      sourceUrl: `https://www.google.com/maps/place/?q=place_id:${place.place_id}`,
+      rating: place.rating,
+      reviewCount: place.user_ratings_total,
+    });
+  }
+  return results;
 }
 
 // ── Amadeus Hotel List API ─────────────────────────────────────────────────
@@ -330,9 +326,9 @@ async function amadeusHotelSearch(query: string): Promise<Hotel[]> {
         category: "hotel",
         sourceUrl: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(hotel.name + " " + geo.name)}`,
         available: true,
-      } satisfies Hotel;
+      } as Hotel;
     })
-    .filter((h): h is Hotel => h !== null);
+    .filter((h): h is Hotel => h != null);
 }
 
 // ── Geoapify Places API ────────────────────────────────────────────────────
@@ -388,9 +384,9 @@ async function geoapifyHotelSearch(query: string): Promise<Hotel[]> {
           p.website ??
           `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(p.name + " " + geo.name)}`,
         rating: stars ? Number(stars) : undefined,
-      } satisfies Hotel;
+      } as Hotel;
     })
-    .filter((h): h is Hotel => h !== null);
+    .filter((h): h is Hotel => h != null);
 }
 
 // ── OpenTripMap API ────────────────────────────────────────────────────────
@@ -442,7 +438,7 @@ async function openTripMapHotelSearch(query: string): Promise<Hotel[]> {
         category,
         sourceUrl: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(place.name + " " + geo.name)}`,
         rating: place.rate ? Math.min(place.rate, 5) : undefined,
-      } satisfies Hotel;
+      } as Hotel;
     });
 }
 
@@ -522,9 +518,9 @@ async function bookingComSearch(query: string): Promise<Hotel[]> {
         pricePerNight: price?.value ? String(Math.round(price.value)) : undefined,
         currency: price?.currency ?? "USD",
         available: true,
-      } satisfies Hotel;
+      } as Hotel;
     })
-    .filter((h): h is Hotel => h !== null);
+    .filter((h): h is Hotel => h != null);
 }
 
 // ── Makcorps Hotel Price Comparison (RapidAPI) ─────────────────────────────
@@ -569,9 +565,9 @@ async function makcorpsHotelSearch(query: string): Promise<Hotel[]> {
         sourceUrl: `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(h.hotel_name + " " + query)}`,
         rating: h.star_rating,
         available: true,
-      } satisfies Hotel;
+      } as Hotel;
     })
-    .filter((h): h is Hotel => h !== null);
+    .filter((h): h is Hotel => h != null);
 }
 
 function futureDate(daysAhead: number): string {
@@ -656,9 +652,9 @@ async function overpassHotelSearch(query: string): Promise<Hotel[]> {
           website ||
           `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(name + " " + geo.name)}`,
         rating: el.tags["stars"] ? Number(el.tags["stars"]) : undefined,
-      } satisfies Hotel;
+      } as Hotel;
     })
-    .filter((h): h is Hotel => h !== null);
+    .filter((h): h is Hotel => h != null);
 }
 
 function deduplicateHotels(hotels: Hotel[]): Hotel[] {
