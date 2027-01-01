@@ -59,13 +59,15 @@ export default function TripPlannerCarousel({
     <section className="mx-auto mt-24 max-w-7xl px-6">
       <div className="grid gap-10 lg:grid-cols-[1fr_2fr]">
         <div className="flex flex-col justify-center gap-5">
+          <span className="inline-block rounded-full bg-coral-100 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-coral-600">
+            {templates.length} Itineraries
+          </span>
           <h2 className="font-display text-4xl font-semibold text-cocoa-800 sm:text-5xl">
             Trip Planners
           </h2>
           <p className="text-sm leading-relaxed text-cocoa-500">
-            {templates.length} hand-picked itineraries built for budget
-            travellers — short trips, cheap food, free activities, and
-            walking-friendly routes.
+            Hand-picked itineraries built for budget travellers — short
+            trips, cheap food, free activities, and walking-friendly routes.
           </p>
           <Link
             href="/templates"
@@ -109,15 +111,15 @@ export default function TripPlannerCarousel({
                 key={template.id}
                 className="w-[60%] shrink-0 snap-start sm:w-[40%] md:w-[34%] lg:w-[28%]"
               >
-                <article className="overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-cocoa-100">
-                  <div className="relative aspect-[3/4] w-full bg-coral-100">
+                <article className="group overflow-hidden rounded-3xl bg-white shadow-card ring-1 ring-cocoa-100/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-16px_rgba(51,24,17,0.4)] hover:ring-coral-200">
+                  <div className="relative aspect-[3/4] w-full overflow-hidden bg-coral-100">
                     {photo ? (
                       <Image
                         src={photo.url}
                         alt={photo.alt}
                         fill
                         sizes="(max-width: 640px) 60vw, (max-width: 1024px) 35vw, 28vw"
-                        className="object-cover"
+                        className="object-cover transition duration-700 group-hover:scale-105"
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-coral-200 to-coral-400 font-display text-xl text-cocoa-800">
@@ -125,10 +127,15 @@ export default function TripPlannerCarousel({
                       </div>
                     )}
                   </div>
-                  <div className="space-y-2 p-4">
-                    <p className="text-[10px] font-semibold uppercase tracking-widest text-coral-600">
-                      {template.travelStyle} · {template.estimatedBudget}
-                    </p>
+                  <div className="space-y-2 p-5">
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-full bg-coral-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-coral-600">
+                        {template.travelStyle}
+                      </span>
+                      <span className="text-[10px] font-medium text-cocoa-400">
+                        {template.estimatedBudget}
+                      </span>
+                    </div>
                     <h3 className="font-display text-lg leading-snug text-cocoa-800">
                       {template.title}
                     </h3>

@@ -65,6 +65,12 @@ const config: Config = {
       borderRadius: {
         "4xl": "2rem",
       },
+      transitionDuration: {
+        "400": "400ms",
+      },
+      backgroundImage: {
+        "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
+      },
     },
   },
   plugins: [],

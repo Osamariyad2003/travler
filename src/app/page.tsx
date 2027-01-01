@@ -3,7 +3,6 @@ import HeroCarousel, {
   type HeroSlide,
 } from "@/components/home/HeroCarousel";
 import TripPlannerSection from "@/components/home/TripPlannerSection";
-import TravelOrbitSection from "@/components/home/TravelOrbitSection";
 import WorkflowShowcase from "@/components/home/WorkflowShowcase";
 import CityPicker from "@/components/map/CityPicker";
 import { APP_NAME, DEFAULT_CITY_ID } from "@/lib/constants";
@@ -149,20 +148,6 @@ export default async function HomePage() {
     "call-sheets": workflowPhotos[1] ?? null,
     locations: workflowPhotos[2] ?? null,
   };
-  const prioritizedOrbitCities = new Map<string, (typeof cities)[number]>();
-  for (const cityId of [
-    DEFAULT_CITY_ID,
-    ...templates.map((template) => template.cityId),
-  ]) {
-    const city = cities.find((item) => item.id === cityId);
-    if (city) {
-      prioritizedOrbitCities.set(city.id, city);
-    }
-  }
-  const orbitCities = [
-    ...prioritizedOrbitCities.values(),
-    ...cities.filter((city) => !prioritizedOrbitCities.has(city.id)),
-  ];
 
   return (
     <div>
@@ -179,12 +164,15 @@ export default async function HomePage() {
       </div>
 
       {/* Tagline + value props */}
-      <section className="mx-auto mt-20 max-w-7xl px-6">
-        <div className="mx-auto mb-10 max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-semibold text-cocoa-800 sm:text-4xl">
+      <section className="mx-auto mt-24 max-w-7xl px-6">
+        <div className="mx-auto mb-14 max-w-2xl text-center">
+          <span className="inline-block rounded-full bg-coral-100 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-coral-600">
+            Why Traveler
+          </span>
+          <h2 className="mt-5 font-display text-3xl font-semibold text-cocoa-800 sm:text-4xl lg:text-5xl">
             Travel further on a smaller budget.
           </h2>
-          <p className="mt-3 text-sm text-cocoa-500">
+          <p className="mt-4 text-base leading-relaxed text-cocoa-500 sm:text-lg">
             {APP_NAME} helps budget travellers plan with free activities, cheap
             food, walking routes, and honest local tips — on a simple 2D map.
           </p>
@@ -195,30 +183,51 @@ export default async function HomePage() {
             {
               title: "Free activities",
               body: "Walks, viewpoints, and free attractions in every city.",
+              icon: (
+                <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                </svg>
+              ),
+              accent: "from-emerald-400 to-emerald-600",
             },
             {
               title: "Cheap food",
               body: "Honest budget ranges and dish-level local tips.",
+              icon: (
+                <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 8.25v-1.5m0 1.5c-1.355 0-2.697.056-4.024.166C6.845 8.51 6 9.473 6 10.608v2.513m6-4.87c1.355 0 2.697.055 4.024.165C17.155 8.51 18 9.473 18 10.608v2.513m-3-4.87v-1.5m-6 1.5v-1.5m12 9.75l-1.5.75a3.354 3.354 0 01-3 0 3.354 3.354 0 00-3 0 3.354 3.354 0 01-3 0 3.354 3.354 0 00-3 0 3.354 3.354 0 01-3 0L3 16.5m15-3.38a48.474 48.474 0 00-6-.37c-2.032 0-4.034.125-6 .37" />
+                </svg>
+              ),
+              accent: "from-amber-400 to-orange-500",
             },
             {
               title: "Safety + scams",
               body: "Crowd-sourced warnings about scams in the city centre.",
+              icon: (
+                <svg className="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+                </svg>
+              ),
+              accent: "from-blue-400 to-indigo-500",
             },
           ].map((item) => (
             <article
               key={item.title}
-              className="rounded-3xl bg-coral-50 p-6 shadow-soft ring-1 ring-coral-100"
+              className="group relative overflow-hidden rounded-3xl bg-white p-7 shadow-soft ring-1 ring-cocoa-100/60 transition-all duration-300 hover:-translate-y-1 hover:shadow-card hover:ring-coral-200"
             >
-              <p className="font-display text-2xl text-cocoa-800">
+              <div className={`mb-5 inline-flex rounded-2xl bg-gradient-to-br ${item.accent} p-3 text-white shadow-sm`}>
+                {item.icon}
+              </div>
+              <p className="font-display text-xl font-semibold text-cocoa-800 sm:text-2xl">
                 {item.title}
               </p>
-              <p className="mt-2 text-sm text-cocoa-500">{item.body}</p>
+              <p className="mt-2 text-sm leading-relaxed text-cocoa-500">{item.body}</p>
+              <div className="absolute -bottom-1 -right-1 h-24 w-24 rounded-full bg-coral-50 opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
             </article>
           ))}
         </div>
       </section>
-
-      <TravelOrbitSection cities={orbitCities} />
 
       <WorkflowShowcase images={workflowImages} />
 

@@ -143,33 +143,35 @@ export default function HeroCarousel({
           </div>
         ))}
 
-        {/* Heavy cinematic overlay so the white text + uppercase city stay readable */}
-        <div className="absolute inset-0 bg-gradient-to-b from-cocoa-900/80 via-cocoa-900/45 to-cocoa-900/85" />
+        {/* Cinematic overlay — heavier at edges for vignette feel */}
+        <div className="absolute inset-0 bg-gradient-to-b from-cocoa-900/70 via-cocoa-900/30 to-cocoa-900/80" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_40%,rgba(51,24,17,0.4))]" />
 
         {/* Centered content */}
         <div className="relative z-10 flex h-full flex-col items-center justify-center px-6 text-center">
-          <p className="font-display text-[11px] italic tracking-[0.45em] text-coral-400 sm:text-sm">
+          <p className="rounded-full border border-coral-400/30 bg-coral-500/10 px-4 py-1.5 font-display text-[11px] tracking-[0.45em] text-coral-300 backdrop-blur-sm sm:text-xs">
             FEATURED DESTINATION
           </p>
           <h1
             key={current.city.id}
-            className="mt-5 font-display text-5xl font-bold uppercase leading-[0.95] tracking-tight text-white drop-shadow-lg sm:text-7xl md:text-8xl"
+            className="mt-6 font-display text-5xl font-bold uppercase leading-[0.9] tracking-tight text-white drop-shadow-lg sm:text-7xl md:text-[6.5rem]"
           >
             {current.city.name}
           </h1>
-          <p className="mt-6 max-w-2xl text-base leading-relaxed text-white/85 sm:text-lg">
+          <div className="mx-auto mt-4 h-px w-16 bg-gradient-to-r from-transparent via-coral-400 to-transparent" />
+          <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/80 sm:text-lg">
             {current.city.description}
           </p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3 sm:gap-4">
+          <div className="mt-10 flex flex-wrap justify-center gap-3 sm:gap-4">
             <Link
               href={`/cities/${current.city.id}`}
-              className="rounded-md bg-coral-500 px-7 py-3 text-xs font-bold uppercase tracking-[0.2em] text-white shadow-soft transition hover:bg-coral-600 sm:px-9 sm:text-sm"
+              className="rounded-full bg-coral-500 px-8 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-white shadow-soft transition-all duration-300 hover:bg-coral-600 hover:shadow-card hover:-translate-y-0.5 sm:px-10 sm:text-sm"
             >
               Explore Map
             </Link>
             <Link
               href="/templates"
-              className="rounded-md border border-white/70 bg-transparent px-7 py-3 text-xs font-bold uppercase tracking-[0.2em] text-white transition hover:bg-white hover:text-cocoa-800 sm:px-9 sm:text-sm"
+              className="rounded-full border border-white/40 bg-white/10 px-8 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-white backdrop-blur-sm transition-all duration-300 hover:bg-white hover:text-cocoa-800 sm:px-10 sm:text-sm"
             >
               View Trips
             </Link>
@@ -178,15 +180,15 @@ export default function HeroCarousel({
 
         {/* Carousel controls */}
         {count > 1 ? (
-          <div className="absolute bottom-12 left-0 right-0 z-10 flex items-center justify-center gap-6">
+          <div className="absolute bottom-14 left-0 right-0 z-10 flex items-center justify-center gap-5">
             <button
               type="button"
               onClick={prev}
               aria-label="Previous destination"
-              className="rounded p-1 text-white/70 transition hover:text-white focus:outline-none focus:ring-2 focus:ring-coral-400"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 backdrop-blur-sm transition-all hover:bg-white/20 hover:text-white focus:outline-none focus:ring-2 focus:ring-coral-400"
             >
               <svg
-                className="h-5 w-5"
+                className="h-4 w-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -195,12 +197,12 @@ export default function HeroCarousel({
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   d="M15 19l-7-7 7-7"
                 />
               </svg>
             </button>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               {visible.map((slide, idx) => (
                 <button
                   key={slide.city.id}
@@ -208,10 +210,10 @@ export default function HeroCarousel({
                   onClick={() => setActive(idx)}
                   aria-label={`Go to slide ${idx + 1}: ${slide.city.name}`}
                   aria-current={idx === active}
-                  className={`h-[3px] rounded-full transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-coral-400 ${
+                  className={`rounded-full transition-all duration-500 focus:outline-none focus:ring-2 focus:ring-coral-400 ${
                     idx === active
-                      ? "w-12 bg-coral-500"
-                      : "w-8 bg-white/30 hover:bg-white/60"
+                      ? "h-2.5 w-10 bg-coral-500 shadow-[0_0_10px_rgba(255,119,87,0.5)]"
+                      : "h-2 w-2 bg-white/40 hover:bg-white/70"
                   }`}
                 />
               ))}
@@ -220,10 +222,10 @@ export default function HeroCarousel({
               type="button"
               onClick={next}
               aria-label="Next destination"
-              className="rounded p-1 text-white/70 transition hover:text-white focus:outline-none focus:ring-2 focus:ring-coral-400"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 backdrop-blur-sm transition-all hover:bg-white/20 hover:text-white focus:outline-none focus:ring-2 focus:ring-coral-400"
             >
               <svg
-                className="h-5 w-5"
+                className="h-4 w-4"
                 fill="none"
                 stroke="currentColor"
                 viewBox="0 0 24 24"
@@ -232,7 +234,7 @@ export default function HeroCarousel({
                 <path
                   strokeLinecap="round"
                   strokeLinejoin="round"
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   d="M9 5l7 7-7 7"
                 />
               </svg>

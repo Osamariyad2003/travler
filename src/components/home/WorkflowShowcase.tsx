@@ -3,12 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Lottie from "lottie-react";
-import type { LottieRefCurrentProps } from "lottie-react";
 
-import callSheetsAnimation from "@/lottie/call-sheets.json";
-import locationsMapAnimation from "@/lottie/locations-map.json";
-import shootPlanAnimation from "@/lottie/shoot-plan.json";
 import type { Photo } from "@/lib/types";
 
 type ShowcaseId = "shoot" | "call-sheets" | "locations";
@@ -121,20 +116,85 @@ function IconBadge({
     );
 }
 
+function ShootIllustration() {
+    return (
+        <svg viewBox="0 0 200 160" fill="none" className="h-full w-full">
+            <rect x="30" y="20" width="140" height="90" rx="8" fill="white" fillOpacity="0.15" />
+            <rect x="38" y="28" width="124" height="74" rx="4" fill="white" fillOpacity="0.1" />
+            <circle cx="100" cy="65" r="22" stroke="white" strokeWidth="2" strokeOpacity="0.6" />
+            <circle cx="100" cy="65" r="8" fill="white" fillOpacity="0.4" />
+            <rect x="85" y="22" width="30" height="10" rx="2" fill="white" fillOpacity="0.3" />
+            <circle cx="150" cy="34" r="4" fill="#ff7757" fillOpacity="0.8" />
+            <rect x="50" y="120" width="100" height="6" rx="3" fill="white" fillOpacity="0.15" />
+            <rect x="50" y="120" width="60" height="6" rx="3" fill="white" fillOpacity="0.4" />
+            <rect x="50" y="132" width="40" height="4" rx="2" fill="white" fillOpacity="0.2" />
+            <rect x="110" y="132" width="40" height="4" rx="2" fill="white" fillOpacity="0.2" />
+        </svg>
+    );
+}
+
+function CallSheetsIllustration() {
+    return (
+        <svg viewBox="0 0 200 160" fill="none" className="h-full w-full">
+            <rect x="40" y="10" width="120" height="140" rx="10" fill="white" fillOpacity="0.15" />
+            <rect x="52" y="24" width="60" height="8" rx="2" fill="white" fillOpacity="0.4" />
+            <rect x="52" y="38" width="40" height="4" rx="2" fill="white" fillOpacity="0.2" />
+            <line x1="40" y1="52" x2="160" y2="52" stroke="white" strokeOpacity="0.15" />
+            {[0, 1, 2].map((i) => (
+                <g key={i} transform={`translate(0, ${i * 30})`}>
+                    <circle cx="62" cy="68" r="6" fill="white" fillOpacity={i === 0 ? "0.4" : "0.15"} />
+                    <rect x="76" y="64" width="60" height="4" rx="2" fill="white" fillOpacity="0.3" />
+                    <rect x="76" y="72" width="40" height="3" rx="1.5" fill="white" fillOpacity="0.15" />
+                    <rect x="140" y="64" width="10" height="8" rx="2" fill={i === 0 ? "#ff7757" : "white"} fillOpacity={i === 0 ? "0.7" : "0.1"} />
+                </g>
+            ))}
+        </svg>
+    );
+}
+
+function LocationsIllustration() {
+    return (
+        <svg viewBox="0 0 200 160" fill="none" className="h-full w-full">
+            <rect x="20" y="10" width="160" height="120" rx="10" fill="white" fillOpacity="0.1" />
+            <path d="M20 60 Q60 40 100 55 Q140 70 180 50" stroke="white" strokeOpacity="0.2" strokeWidth="1" />
+            <path d="M20 80 Q70 65 110 78 Q150 90 180 72" stroke="white" strokeOpacity="0.15" strokeWidth="1" />
+            <g>
+                <path d="M70 45 C70 35 82 35 82 45 C82 52 76 58 76 58 C76 58 70 52 70 45Z" fill="#ff7757" fillOpacity="0.8" />
+                <circle cx="76" cy="44" r="3" fill="white" fillOpacity="0.6" />
+            </g>
+            <g>
+                <path d="M120 60 C120 50 132 50 132 60 C132 67 126 73 126 73 C126 73 120 67 120 60Z" fill="white" fillOpacity="0.4" />
+                <circle cx="126" cy="59" r="3" fill="white" fillOpacity="0.3" />
+            </g>
+            <g>
+                <path d="M148 38 C148 28 160 28 160 38 C160 45 154 51 154 51 C154 51 148 45 148 38Z" fill="white" fillOpacity="0.3" />
+                <circle cx="154" cy="37" r="3" fill="white" fillOpacity="0.2" />
+            </g>
+            <line x1="76" y1="58" x2="126" y2="73" stroke="white" strokeOpacity="0.3" strokeWidth="1" strokeDasharray="4 3" />
+            <line x1="126" y1="73" x2="154" y2="51" stroke="white" strokeOpacity="0.3" strokeWidth="1" strokeDasharray="4 3" />
+            <rect x="30" y="136" width="50" height="6" rx="3" fill="white" fillOpacity="0.15" />
+            <rect x="30" y="136" width="30" height="6" rx="3" fill="white" fillOpacity="0.35" />
+            <rect x="90" y="138" width="30" height="4" rx="2" fill="white" fillOpacity="0.15" />
+            <rect x="130" y="138" width="30" height="4" rx="2" fill="white" fillOpacity="0.15" />
+        </svg>
+    );
+}
+
+const ILLUSTRATION_BY_ID: Record<ShowcaseId, React.FC> = {
+    shoot: ShootIllustration,
+    "call-sheets": CallSheetsIllustration,
+    locations: LocationsIllustration,
+};
+
 function Illustration({
     accent,
-    animationData,
-    animationSpeed,
-    inView,
+    showcaseId,
     photo,
 }: {
     accent: string;
-    animationData: object;
-    animationSpeed: number;
-    inView: boolean;
+    showcaseId: ShowcaseId;
     photo?: Photo | null;
 }) {
-    const lottieRef = useRef<LottieRefCurrentProps | null>(null);
     const [supportsHover, setSupportsHover] = useState(false);
     const [tiltState, setTiltState] = useState({ rotateX: 0, rotateY: 0, parallaxX: 0, parallaxY: 0 });
 
@@ -150,18 +210,6 @@ function Illustration({
         mediaQuery.addEventListener("change", updateHoverSupport);
         return () => mediaQuery.removeEventListener("change", updateHoverSupport);
     }, []);
-
-    useEffect(() => {
-        lottieRef.current?.setSpeed(animationSpeed);
-    }, [animationSpeed]);
-
-    useEffect(() => {
-        if (inView) {
-            lottieRef.current?.play();
-            return;
-        }
-        lottieRef.current?.pause();
-    }, [inView]);
 
     const handlePointerMove = (event: React.MouseEvent<HTMLDivElement>) => {
         if (!supportsHover) return;
@@ -181,6 +229,8 @@ function Illustration({
     const resetTilt = () => {
         setTiltState({ rotateX: 0, rotateY: 0, parallaxX: 0, parallaxY: 0 });
     };
+
+    const SvgIllustration = ILLUSTRATION_BY_ID[showcaseId];
 
     return (
         <div
@@ -229,14 +279,8 @@ function Illustration({
             />
 
             <div className="relative grid grid-cols-2 gap-4">
-                <div className="col-span-2 -mb-1 rounded-2xl bg-white/10 p-2">
-                    <Lottie
-                        lottieRef={lottieRef}
-                        animationData={animationData}
-                        loop
-                        autoplay
-                        className="mx-auto h-44 w-full max-w-xs"
-                    />
+                <div className="col-span-2 -mb-1 flex items-center justify-center rounded-2xl bg-white/10 p-4">
+                    <SvgIllustration />
                 </div>
 
                 <div className="rounded-2xl bg-white/15 p-4 backdrop-blur-sm">
@@ -271,17 +315,6 @@ function Illustration({
     );
 }
 
-const ANIMATION_BY_ID: Record<ShowcaseId, object> = {
-    shoot: shootPlanAnimation,
-    "call-sheets": callSheetsAnimation,
-    locations: locationsMapAnimation,
-};
-
-const ANIMATION_SPEED_BY_ID: Record<ShowcaseId, number> = {
-    shoot: 1,
-    "call-sheets": 0.9,
-    locations: 0.8,
-};
 
 interface WorkflowShowcaseProps {
     images?: Partial<Record<ShowcaseId, Photo | null>>;
@@ -290,49 +323,12 @@ interface WorkflowShowcaseProps {
 export default function WorkflowShowcase({ images }: WorkflowShowcaseProps) {
     const [activeId, setActiveId] = useState<ShowcaseId>("shoot");
     const sectionRef = useRef<HTMLElement | null>(null);
-    const [inView, setInView] = useState(true);
-    const [isSmallScreen, setIsSmallScreen] = useState(false);
-
-    useEffect(() => {
-        if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-
-        const mediaQuery = window.matchMedia("(max-width: 640px)");
-        const updateSmallScreen = (event?: MediaQueryListEvent) => {
-            setIsSmallScreen(event ? event.matches : mediaQuery.matches);
-        };
-
-        updateSmallScreen();
-        mediaQuery.addEventListener("change", updateSmallScreen);
-        return () => mediaQuery.removeEventListener("change", updateSmallScreen);
-    }, []);
-
-    useEffect(() => {
-        const node = sectionRef.current;
-        if (!node) return;
-
-        const observer = new IntersectionObserver(
-            ([entry]) => {
-                setInView(entry.isIntersecting);
-            },
-            {
-                threshold: 0.15,
-                rootMargin: "120px 0px",
-            }
-        );
-
-        observer.observe(node);
-        return () => observer.disconnect();
-    }, []);
-
     const active = useMemo(
         () => ITEMS.find((item) => item.id === activeId) ?? ITEMS[0],
         [activeId]
     );
 
-    const getDelay = (desktopMs: number) => `${isSmallScreen ? Math.round(desktopMs * 0.58) : desktopMs}ms`;
-    const activeAnimationSpeed = isSmallScreen
-        ? Math.min(ANIMATION_SPEED_BY_ID[active.id] + 0.16, 1.2)
-        : ANIMATION_SPEED_BY_ID[active.id];
+    const getDelay = (desktopMs: number) => `${desktopMs}ms`;
 
     return (
         <section ref={sectionRef} className="mx-auto mt-20 max-w-7xl px-6">
@@ -386,9 +382,7 @@ export default function WorkflowShowcase({ images }: WorkflowShowcaseProps) {
                             <div className="workflow-scale-in" style={{ animationDelay: getDelay(140) }}>
                                 <Illustration
                                     accent={active.accent}
-                                    animationData={ANIMATION_BY_ID[active.id]}
-                                    animationSpeed={activeAnimationSpeed}
-                                    inView={inView}
+                                    showcaseId={active.id}
                                     photo={images?.[active.id] ?? null}
                                 />
                             </div>

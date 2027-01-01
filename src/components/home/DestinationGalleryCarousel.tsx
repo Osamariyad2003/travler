@@ -55,12 +55,14 @@ export default function DestinationGalleryCarousel({
     <section className="mx-auto mt-24 max-w-7xl px-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="font-display text-4xl font-semibold text-cocoa-800 sm:text-5xl">
+          <span className="inline-block rounded-full bg-coral-100 px-4 py-1.5 text-xs font-semibold uppercase tracking-widest text-coral-600">
+            {cities.length} Destinations
+          </span>
+          <h2 className="mt-4 font-display text-4xl font-semibold text-cocoa-800 sm:text-5xl">
             Destination Gallery
           </h2>
-          <div className="mt-3 h-px w-24 bg-coral-300" />
-          <p className="mt-3 text-sm text-cocoa-500">
-            Browse {cities.length} budget destinations on Traveler.
+          <p className="mt-3 text-sm leading-relaxed text-cocoa-500">
+            Browse budget-friendly destinations curated by travellers like you.
           </p>
         </div>
         <div className="flex gap-3">
@@ -99,7 +101,7 @@ export default function DestinationGalleryCarousel({
             >
               <Link
                 href={`/cities/${city.id}`}
-                className="group block overflow-hidden rounded-3xl shadow-card"
+                className="group block overflow-hidden rounded-3xl shadow-card ring-1 ring-black/5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_40px_-16px_rgba(51,24,17,0.4)]"
               >
                 <div className="relative aspect-[3/4] w-full bg-coral-100">
                   {photo ? (
@@ -108,21 +110,22 @@ export default function DestinationGalleryCarousel({
                       alt={photo.alt}
                       fill
                       sizes="(max-width: 640px) 60vw, (max-width: 1024px) 35vw, 23vw"
-                      className="object-cover transition duration-500 group-hover:scale-105"
+                      className="object-cover transition duration-700 group-hover:scale-110"
                     />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-coral-200 to-coral-400 font-display text-2xl text-cocoa-800">
                       {city.name}
                     </div>
                   )}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-cocoa-900/80 to-transparent p-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-widest text-coral-200">
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-cocoa-900/90 via-cocoa-900/40 to-transparent p-5">
+                    <p className="text-[11px] font-semibold uppercase tracking-widest text-coral-300">
                       {city.country}
                     </p>
                     <p className="font-display text-xl text-white">
                       {city.name}
                     </p>
                   </div>
+                  <div className="absolute inset-0 bg-coral-500/0 transition-colors duration-300 group-hover:bg-coral-500/10" />
                 </div>
               </Link>
               {photo ? (

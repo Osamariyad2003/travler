@@ -1,0 +1,116 @@
+{
+  "projectName": "Traveler — Budget Travel Planning",
+  "fps": 30,
+  "width": 1280,
+  "height": 720,
+  "screens": [
+    {
+      "id": "hero-landing",
+      "title": "Welcome to Traveler",
+      "description": "Discover budget-friendly destinations with curated local tips",
+      "imagePath": "screens/01-hero-landing.jpg",
+      "durationSeconds": 12,
+      "transition": "fade",
+      "zoomTarget": null
+    },
+    {
+      "id": "trip-planner-form",
+      "title": "Smart Trip Planning",
+      "description": "AI-powered itinerary builder with budget tracking and local tips",
+      "imagePath": "screens/02-trip-planner-form.jpg",
+      "durationSeconds": 10,
+      "transition": "slide-left",
+      "zoomTarget": null
+    },
+    {
+      "id": "3d-globe",
+      "title": "3D Route Atlas",
+      "description": "Spin the globe to explore routes — cinematic yet practical",
+      "imagePath": "screens/03-3d-globe.jpg",
+      "durationSeconds": 11,
+      "transition": "fade",
+      "zoomTarget": null
+    },
+    {
+      "id": "explore-cities",
+      "title": "Explore 108 Destinations",
+      "description": "Browse cities with photos, currencies, and quick access to maps",
+      "imagePath": "screens/11-explore-cities.jpg",
+      "durationSeconds": 10,
+      "transition": "slide-left",
+      "zoomTarget": null
+    },
+    {
+      "id": "cities-map",
+      "title": "Interactive City Maps",
+      "description": "Leaflet maps with pins for free activities, cheap food, and more",
+      "imagePath": "screens/04-cities-map.jpg",
+      "durationSeconds": 9,
+      "transition": "fade",
+      "zoomTarget": null
+    },
+    {
+      "id": "city-popup",
+      "title": "Quick City Preview",
+      "description": "Tap any pin to see details, costs, and directions at a glance",
+      "imagePath": "screens/05-city-popup.jpg",
+      "durationSeconds": 9,
+      "transition": "fade",
+      "zoomTarget": null
+    },
+    {
+      "id": "city-detail",
+      "title": "City Deep Dive",
+      "description": "Full city page with hero images, walking routes, and local guides",
+      "imagePath": "screens/06-amman-city-detail.jpg",
+      "durationSeconds": 9,
+      "transition": "slide-left",
+      "zoomTarget": null
+    },
+    {
+      "id": "city-map-categories",
+      "title": "Category Filters & Routes",
+      "description": "Filter by food, attractions, or water — with walking route overlays",
+      "imagePath": "screens/07-amman-map-categories.jpg",
+      "durationSeconds": 9,
+      "transition": "fade",
+      "zoomTarget": null
+    },
+    {
+      "id": "trip-planners",
+      "title": "Trip Template Generator",
+      "description": "Type a city and get a budget itinerary with day-by-day plans",
+      "imagePath": "screens/08-trip-planners.jpg",
+      "durationSeconds": 9,
+      "transition": "slide-left",
+      "zoomTarget": null
+    },
+    {
+      "id": "trip-cards",
+      "title": "Ready-Made Itineraries",
+      "description": "Budget, student, and backpacker plans with costs and local tips",
+      "imagePath": "screens/09-trip-templates-cards.jpg",
+      "durationSeconds": 10,
+      "transition": "fade",
+      "zoomTarget": null
+    },
+    {
+      "id": "submit-place",
+      "title": "Community Contributions",
+      "description": "Share hidden gems — free activities, cheap eats, and scam warnings",
+      "imagePath": "screens/10-submit-place.jpg",
+      "durationSeconds": 9,
+      "transition": "slide-left",
+      "zoomTarget": null
+    },
+    {
+      "id": "sign-in",
+      "title": "Sign In & Save Trips",
+      "description": "Create an account to save favourites, share trips, and contribute",
+      "imagePath": "screens/12-sign-in.jpg",
+      "durationSeconds": 8,
+      "transition": "fade",
+      "zoomTarget": null
+    }
+  ]
+}
